@@ -38,3 +38,11 @@ export function useLogout() {
     },
   });
 }
+
+export function requestPasswordReset(email: string) {
+  return api<undefined>('/auth/forgot-password', { method: 'POST', json: { email } });
+}
+
+export function resetPassword(token: string, newPassword: string) {
+  return api<undefined>('/auth/reset-password', { method: 'POST', json: { token, newPassword } });
+}

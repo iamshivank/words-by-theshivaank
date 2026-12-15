@@ -106,7 +106,7 @@ public class OwnerAccountService {
         }
     }
 
-    private synchronized Snapshot reload() {
+    synchronized Snapshot reload() {
         OwnerAccount a = tx.execute(status -> loadOrCreate());
         snapshot = new Snapshot(a.getEmail(), a.getPasswordHash(), a.getTokenVersion());
         loadedAt = clock.instant();

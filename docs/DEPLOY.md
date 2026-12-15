@@ -33,6 +33,25 @@ if you upload many large photos.
 5. Open `https://<service>.onrender.com/api/v1/auth/me`. It should show `{"authenticated":false,...}`. If the
    deploy fails, the logs print a boxed "Words cannot start" message naming the variable that is wrong.
 
+### Password recovery
+
+The **Forgot password?** link uses [Resend](https://resend.com/docs/api-reference/emails/send-email).
+On the Render API service, add these environment variables and redeploy.
+
+| Name | Value |
+|---|---|
+| `RESEND_API_KEY` | A Resend API key with permission to send email |
+| `PASSWORD_RESET_FROM` | A sender on your verified domain, such as `Words <desk@example.com>` |
+
+Keep the key on the backend. Set `APP_PUBLIC_URL` to the HTTPS frontend origin and disable click
+tracking on the sending domain so the reset link opens directly in Words. Without the email settings
+the login page reports that recovery is unavailable. Existing sign-in continues to work.
+
+The link goes to the current account email, expires after 15 minutes and works once. Allow at least
+a minute between requests. A successful reset revokes outstanding links and signs out all devices.
+To verify delivery, request a link from the login page and open it on your phone. Opening the link
+does not change your password.
+
 ### Free plan behaviour
 
 Render stops a free service after 15 minutes without traffic, and the next request waits while it starts again

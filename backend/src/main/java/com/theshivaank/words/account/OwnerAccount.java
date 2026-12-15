@@ -10,8 +10,10 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
+@DynamicUpdate // A concurrent last-login update must not write back an old password hash.
 @Table(name = "owner_account")
 public class OwnerAccount {
 

@@ -21,7 +21,7 @@ export function Topography({ className }: { className?: string }) {
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches;
     let accent = '#ff6a1a';
     let width = 0;
     let height = 0;

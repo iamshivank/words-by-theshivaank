@@ -73,7 +73,7 @@ function Slip({
           {formatDate(entry.publishedAt)}
         </time>
       </div>
-      <h3 className="mt-4 font-serif text-h3 leading-[1.08] font-[320] tracking-tight text-ink">
+      <h3 className="mt-4 line-clamp-3 font-serif text-h3 leading-[1.08] font-[320] tracking-tight wrap-anywhere text-ink">
         {entry.title}
       </h3>
       {entry.excerpt && <p className="mt-3 line-clamp-2 text-ui text-muted">{entry.excerpt}</p>}
@@ -144,7 +144,12 @@ export function FlyingPosts() {
   const entries = data.slice(0, SLOTS.length);
 
   return (
-    <section id="in-flight" ref={ref} aria-labelledby="in-flight-title" className="relative py-24">
+    <section
+      id="in-flight"
+      ref={ref}
+      aria-labelledby="in-flight-title"
+      className="relative overflow-x-clip py-24"
+    >
       <div className="mx-auto max-w-7xl px-(--gutter)">
         <div className="flex items-end justify-between gap-6">
           <div>
@@ -173,7 +178,7 @@ export function FlyingPosts() {
         </div>
 
         {/* Phones: a horizontal run of slips, still gently drifting. */}
-        <div className="-mx-(--gutter) mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto px-(--gutter) pt-8 pb-10 md:hidden">
+        <div className="-mx-(--gutter) mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto px-(--gutter) pt-8 pb-20 md:hidden">
           {entries.map((entry, index) => (
             <motion.div
               key={entry.slug}

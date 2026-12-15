@@ -154,7 +154,7 @@ export function ReadingPage() {
           style={{ scaleX: progress }}
         />
       )}
-      <article ref={articleRef} className="mx-auto max-w-7xl px-(--gutter) pt-20 md:pt-28">
+      <article ref={articleRef} className="mx-auto max-w-7xl px-(--gutter) pt-12 md:pt-28">
         <header className="mx-auto max-w-4xl">
           <motion.div
             className="flex flex-wrap items-center gap-x-5 gap-y-2"
@@ -178,7 +178,7 @@ export function ReadingPage() {
             ))}
           </motion.div>
           <motion.h1
-            className="mt-8 text-display leading-[0.98]"
+            className="mt-5 text-[min(12.5vw,var(--step-6))] leading-[1.04] wrap-anywhere sm:mt-8"
             initial={{ opacity: 0, y: 18, filter: 'blur(6px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             transition={{ duration: 1.3, ease: EASE }}
@@ -238,7 +238,7 @@ export function ReadingPage() {
         >
           {showToc && <div className="hidden lg:block" />}
           <div
-            className={cn('prose-words mx-auto w-full', prefs.dropCap && 'has-drop-cap')}
+            className={cn('prose-words mx-auto w-full min-w-0', prefs.dropCap && 'has-drop-cap')}
             // Sanitized on the server (jsoup safelist) before it was stored.
             dangerouslySetInnerHTML={{ __html: html }}
           />

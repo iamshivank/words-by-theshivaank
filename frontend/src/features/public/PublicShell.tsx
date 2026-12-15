@@ -19,7 +19,7 @@ export function PublicNav({ className }: { className?: string }) {
   const isOwner = useIsOwner();
   const openPalette = usePalette((s) => s.open);
   return (
-    <nav aria-label="Main" className={cn('flex items-center gap-6 sm:gap-8', className)}>
+    <nav aria-label="Main" className={cn('flex items-center gap-3 sm:gap-6', className)}>
       {NAV.map((item) => (
         <NavLink
           key={item.to}
@@ -48,14 +48,15 @@ export function PublicNav({ className }: { className?: string }) {
       <button
         type="button"
         onClick={openPalette}
+        data-cursor="search"
         aria-label="Search (Ctrl K)"
-        className="py-1 text-muted transition-colors hover:text-ink"
+        className="flex size-10 items-center justify-center text-muted transition-colors hover:text-ink"
       >
         <Search aria-hidden className="size-3.5" strokeWidth={1.25} />
       </button>
       <Link
         to={isOwner ? '/desk' : '/login'}
-        className="hidden py-1 meta transition-colors duration-500 hover:text-accent sm:inline"
+        className="py-1 meta whitespace-nowrap transition-colors duration-500 hover:text-accent"
       >
         {isOwner ? 'Desk' : 'Sign in'}
       </Link>
@@ -69,15 +70,15 @@ export function PublicShell({ children, wide = false }: { children: ReactNode; w
   useSmoothScroll(prefs.smoothScroll);
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-40 bg-bg/80 backdrop-blur-md">
+      <header className="sticky top-0 z-40 bg-bg/80 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div
           className={cn(
-            'mx-auto flex items-center justify-between gap-6 px-(--gutter) py-4',
+            'mx-auto flex flex-col items-center justify-between gap-2 px-(--gutter) py-4 sm:flex-row sm:gap-4',
             wide ? 'max-w-7xl' : 'max-w-6xl',
           )}
         >
           <Link to="/" aria-label="Home">
-            <Wordmark size="sm" layout="inline" />
+            <Wordmark size="sm" layout="inline" className="reading-logo" />
           </Link>
           <div className="flex items-center gap-6 sm:gap-8">
             <PublicNav />
@@ -88,7 +89,7 @@ export function PublicShell({ children, wide = false }: { children: ReactNode; w
       </header>
       <motion.main
         id="main"
-        className="flex-1"
+        className="min-w-0 flex-1"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
@@ -105,7 +106,7 @@ export function SiteFooter() {
   const prefs = usePreferences();
   const year = new Date().getFullYear();
   return (
-    <footer className="mt-24">
+    <footer className="mt-24 pb-[env(safe-area-inset-bottom)]">
       <Hairline draw="view" />
       <div className="mx-auto grid max-w-6xl gap-10 px-(--gutter) py-14 md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-5">

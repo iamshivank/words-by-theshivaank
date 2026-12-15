@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useArchive } from '@/api/entries';
 import { useSiteSettings } from '@/api/settings';
 import { EASE, Hairline, LoadingLine } from '@/design';
+import { PaperObject } from '@/design/PaperObject';
 import { PublicShell } from '@/features/public/PublicShell';
 import { formatDayMonth } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/hooks';
@@ -15,15 +16,19 @@ export function ArchivePage() {
 
   return (
     <PublicShell>
-      <div className="mx-auto max-w-5xl px-(--gutter) pt-20 md:pt-28">
+      <div className="mx-auto max-w-5xl px-(--gutter) pt-14 md:pt-28">
         <motion.div
+          className="flex items-center justify-between gap-3"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, ease: EASE }}
         >
-          <p className="meta">Everything, in order</p>
-          <h1 className="mt-4 text-display">Archive</h1>
-          <Hairline tone="accent" draw="mount" delay={0.3} className="mt-8 w-16" />
+          <div>
+            <p className="meta">Everything, in order</p>
+            <h1 className="mt-4 text-[min(17vw,var(--step-6))]">Archive</h1>
+            <Hairline tone="accent" draw="mount" delay={0.3} className="mt-8 w-16" />
+          </div>
+          <PaperObject model="stack" className="w-[26%] max-w-52 shrink-0" />
         </motion.div>
 
         {isPending && <LoadingLine className="mt-16" />}
@@ -63,7 +68,7 @@ export function ArchivePage() {
                       <time dateTime={e.publishedAt} className="w-16 num meta">
                         {formatDayMonth(e.publishedAt)}
                       </time>
-                      <span className="font-serif text-h4 font-[330] text-ink transition-colors duration-500 group-hover:text-accent">
+                      <span className="font-serif text-h4 font-[330] wrap-anywhere text-ink transition-colors duration-500 group-hover:text-accent">
                         {e.title}
                       </span>
                       <span className="meta">{e.readingTimeMinutes} min</span>

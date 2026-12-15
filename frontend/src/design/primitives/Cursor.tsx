@@ -3,17 +3,12 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 
 const INTERACTIVE =
   'a, button, [role="button"], [role="tab"], [role="option"], [role="switch"], [role="menuitem"], label, summary, select, [data-cursor="link"]';
-const TEXT =
-  'input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [contenteditable="true"], [data-cursor="text"]';
+const NATIVE =
+  'input, textarea, select, [contenteditable="true"], [data-cursor="text"], :disabled, [aria-disabled="true"]';
+const PEN = 'h1, h2, h3, h4, blockquote';
+const READING = 'p, .prose-words, figcaption, [data-cursor="read"]';
 
-/**
- * The cursor is ONE element locked to the pointer (no trailing, so nothing drifts apart):
- * - idle: a small orange dot inside a thin ring;
- * - over anything clickable: the ring collapses into the tip and an ink pen nib turns in and
- *   draws its outline; pressing dips the pen and leaves a small ink blot that fades;
- * - over text fields it steps aside so the native I-beam shows.
- * Mouse only; touch and pen devices keep their native behaviour. Styles live in index.css (.ink-cursor).
- */
+/** Keep the hotspot fixed while the shape changes. Native editing and touch take priority. */
 export function Cursor() {
   const enabled = useMediaQuery('(hover: hover) and (pointer: fine)');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -25,7 +20,7 @@ export function Cursor() {
     if (!enabled || !cursor || !blots) return;
 
     const html = document.documentElement;
-    html.classList.add('has-custom-cursor');
+
     let x = -100;
     let y = -100;
     let frame = 0;
@@ -37,29 +32,45 @@ export function Cursor() {
 
     const setState = (target: EventTarget | null) => {
       const el = target instanceof Element ? target : null;
-      const disabled = el?.closest(':disabled, [aria-disabled="true"]');
-      const state = el?.closest(TEXT)
+      const state = el?.closest(NATIVE)
         ? 'text'
-        : el?.closest(INTERACTIVE) && !disabled
-          ? 'link'
-          : 'idle';
+        : el?.closest('[data-cursor="search"]')
+          ? 'search'
+          : el?.closest(INTERACTIVE) || el?.closest(PEN)
+            ? 'link'
+            : el?.closest(READING)
+              ? 'read'
+              : 'idle';
       if (cursor.dataset.state !== state) cursor.dataset.state = state;
     };
 
     const onMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') return;
+      if (event.pointerType !== 'mouse') {
+        onLeave();
+        return;
+      }
+      if (cursor.dataset.visible !== 'true') {
+        html.classList.add('has-custom-cursor');
+        cursor.dataset.visible = 'true';
+        setState(event.target);
+      }
       x = event.clientX;
       y = event.clientY;
-      cursor.dataset.visible = 'true';
+
       if (!frame) frame = requestAnimationFrame(paint);
     };
     const onOver = (event: PointerEvent) => {
-      setState(event.target);
+      if (event.pointerType === 'mouse') setState(event.target);
     };
     const onDown = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return;
       cursor.dataset.pressed = 'true';
-      if (cursor.dataset.state !== 'link') return;
+      if (
+        !(event.target instanceof Element) ||
+        !event.target.closest(INTERACTIVE) ||
+        cursor.dataset.state === 'text'
+      )
+        return;
       const blot = document.createElement('span');
       blot.className = 'ink-blot';
       blot.style.left = `${event.clientX}px`;
@@ -73,6 +84,8 @@ export function Cursor() {
       cursor.dataset.pressed = 'false';
     };
     const onLeave = () => {
+      html.classList.remove('has-custom-cursor');
+      onUp();
       cursor.dataset.visible = 'false';
     };
 
@@ -81,6 +94,7 @@ export function Cursor() {
     window.addEventListener('pointerdown', onDown, { passive: true });
     window.addEventListener('pointerup', onUp, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
+    window.addEventListener('pointercancel', onLeave);
     window.addEventListener('blur', onLeave);
 
     return () => {
@@ -91,6 +105,7 @@ export function Cursor() {
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointerup', onUp);
       document.documentElement.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('pointercancel', onLeave);
       window.removeEventListener('blur', onLeave);
     };
   }, [enabled]);
@@ -118,6 +133,29 @@ export function Cursor() {
           />
         </svg>
         <span className="ink-cursor__drop" />
+        <svg
+          className="ink-cursor__shape ink-cursor__beam"
+          width="24"
+          height="24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        >
+          <path d="M8 3h2q2 0 2 2v14q0 2-2 2H8 M16 3h-2q-2 0-2 2 M16 21h-2q-2 0-2-2" />
+        </svg>
+        <svg
+          className="ink-cursor__shape ink-cursor__search"
+          width="24"
+          height="24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        >
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
       </div>
     </>
   );

@@ -7,7 +7,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { del, get, set } from 'idb-keyval';
 import { ArrowLeft, Eye, Heart, Mic, MicOff, PanelRight, Shuffle, Timer } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { uploadImage } from '@/api/admin';
 import { errorMessage } from '@/api/client';
@@ -25,11 +25,13 @@ import { EASE, toast } from '@/design';
 import { cn } from '@/lib/cn';
 import { formatNumber, pad2 } from '@/lib/format';
 import { isModKey } from '@/lib/hooks';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { DetailsPanel } from './DetailsPanel';
 import { InlineSuggestion } from './inlineSuggestion';
 import { NGramModel, Predictor } from './predict';
 import { SlashMenu } from './SlashMenu';
 import { filterSlash, SLASH_ITEMS, type SlashItem } from './slashItems';
+import { TouchTools } from './TouchTools';
 import { useDictation } from './useDictation';
 
 type SaveState = 'saved' | 'unsaved' | 'saving' | 'error';
@@ -55,12 +57,16 @@ function wordsOf(editor: Editor | null): number {
 function typewriterScroll(editor: Editor) {
   const { from } = editor.state.selection;
   const coords = editor.view.coordsAtPos(from);
-  const delta = coords.top - window.innerHeight * 0.45;
-  if (Math.abs(delta) > 48) window.scrollBy({ top: delta, behavior: 'smooth' });
+  const viewport = window.visualViewport;
+  const delta =
+    coords.top - (viewport?.offsetTop ?? 0) - (viewport?.height ?? window.innerHeight) * 0.45;
+  const instant = window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches;
+  if (Math.abs(delta) > 48) window.scrollBy({ top: delta, behavior: instant ? 'auto' : 'smooth' });
 }
 
 export function WritingRoom({ entry }: { entry: EntryDetail }) {
   const prefs = usePreferences();
+  const touch = useMediaQuery('(pointer: coarse), (hover: none)');
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const invalidate = useInvalidateWriting();
@@ -97,8 +103,6 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
   const [slash, setSlash] = useState<{
     query: string;
     from: number;
-    left: number;
-    top: number;
     active: number;
   } | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -107,6 +111,22 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
   const [baseline, setBaseline] = useState(entry.wordCount);
   const imageInput = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const field = titleRef.current;
+    if (!field) return;
+    const resize = () => {
+      field.style.height = 'auto';
+      field.style.height = `${field.scrollHeight}px`;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    document.fonts.addEventListener('loadingdone', resize);
+    return () => {
+      window.removeEventListener('resize', resize);
+      document.fonts.removeEventListener('loadingdone', resize);
+    };
+  }, [input.title]);
 
   // Save plumbing lives in refs so timers and listeners always see the latest state.
   const dirty = useRef(false);
@@ -140,14 +160,17 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
     const run = saveEntry(entry.id, body)
       .then((saved) => {
         setSlug(saved.slug);
-        if (!dirty.current) setSaveState('saved');
-        void set(draftKey(entry.id), {
-          title: body.title ?? '',
-          html: body.contentHtml ?? '',
-          json: body.contentJson ?? {},
-          at: Date.now(),
-          synced: true,
-        } satisfies LocalDraft);
+        // A slower response must never replace a newer offline draft.
+        if (!dirty.current) {
+          setSaveState('saved');
+          void set(draftKey(entry.id), {
+            title: body.title ?? '',
+            html: body.contentHtml ?? '',
+            json: body.contentJson ?? {},
+            at: Date.now(),
+            synced: true,
+          } satisfies LocalDraft);
+        }
         invalidate();
       })
       .catch((error: unknown) => {
@@ -379,18 +402,15 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
         text.length < 24 &&
         !text.includes(' ')
       ) {
-        const coords = e.view.coordsAtPos($from.pos);
         setSlash((prev) => ({
           query: text.slice(1),
           from: $from.start(),
-          left: coords.left,
-          top: coords.bottom + 8,
           active: prev?.query === text.slice(1) ? prev.active : 0,
         }));
       } else if (slashRef.current) {
         setSlash(null);
       }
-      if (typewriterRef.current) typewriterScroll(e);
+      if (typewriterRef.current && empty && e.isFocused && !e.view.composing) typewriterScroll(e);
     },
     onBlur: () => {
       if (dirty.current) void save();
@@ -400,6 +420,26 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+
+  // Account for the on-screen keyboard even if the selection stays put.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!touch || !viewport || !typewriter) return;
+    const recenter = () => {
+      if (
+        editor.isFocused &&
+        !editor.isDestroyed &&
+        editor.state.selection.empty &&
+        !editor.view.composing &&
+        viewport.scale === 1
+      )
+        typewriterScroll(editor);
+    };
+    viewport.addEventListener('resize', recenter);
+    return () => {
+      viewport.removeEventListener('resize', recenter);
+    };
+  }, [editor, touch, typewriter]);
 
   // Hand the predictor and the preference to the autocomplete extension.
   useEffect(() => {
@@ -415,11 +455,11 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
       if (
         local?.synced === false &&
         local.at > Date.parse(entry.updatedAt) &&
-        local.html !== entry.contentHtml
+        (local.html !== entry.contentHtml || local.title !== entry.title)
       )
         setRestore(local);
     });
-  }, [entry.id, entry.updatedAt, entry.contentHtml]);
+  }, [entry.id, entry.updatedAt, entry.contentHtml, entry.title]);
 
   // Periodic save and session reports; final ones when leaving.
   useEffect(() => {
@@ -597,11 +637,12 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
   const goal = overview.data?.dailyWordGoal ?? 0;
   const addedThisSession = Math.max(0, words - baseline);
   const todayWords = (overview.data?.today.words ?? 0) + addedThisSession;
-  const chromeShown = !focusMode && (chromeVisible || showDetails);
+  const chromeShown =
+    !focusMode && (touch || chromeVisible || showDetails || saveState === 'error');
   const sprintLeft = sprint ? Math.max(0, sprint.endsAt - now) : 0;
 
   return (
-    <div className="relative min-h-dvh">
+    <div className="writing-room relative min-h-dvh">
       {/* Sprint: a hairline that runs across the top. */}
       {sprint && (
         <div
@@ -617,12 +658,16 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
       )}
 
       <motion.header
-        className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-4 bg-bg/85 px-(--gutter) py-4 backdrop-blur-sm"
+        className="editor-bar fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-2 bg-bg/95 px-(--gutter) py-1 backdrop-blur-sm md:py-4"
+        onFocus={() => {
+          setChromeVisible(true);
+        }}
+        inert={focusMode}
         animate={{ opacity: chromeShown ? 1 : 0, y: chromeShown ? 0 : -8 }}
         transition={{ duration: 0.6, ease: EASE }}
         style={{ pointerEvents: chromeShown ? 'auto' : 'none' }}
       >
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-3 sm:gap-5">
           <button
             type="button"
             onClick={leave}
@@ -630,7 +675,7 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
             aria-label="Back (Esc)"
           >
             <ArrowLeft aria-hidden className="size-3.5" strokeWidth={1.25} />
-            {input.type}
+            <span className="hidden min-[420px]:inline">{input.type}</span>
           </button>
           <span className={cn('meta', saveState === 'error' && 'text-accent')} aria-live="polite">
             {saveState === 'saved'
@@ -638,11 +683,11 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
               : saveState === 'saving'
                 ? 'Saving…'
                 : saveState === 'error'
-                  ? 'Not saved, retrying'
+                  ? 'Retrying'
                   : 'Editing'}
           </span>
         </div>
-        <div className="flex items-center gap-1 sm:gap-3">
+        <div className="flex items-center sm:gap-3">
           {prefs.dictation && dictation.state !== 'unsupported' && (
             <button
               type="button"
@@ -682,6 +727,7 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
                 sprint ? 'text-accent' : 'hover:text-ink',
               )}
               title="Writing sprint"
+              aria-label={sprint ? 'Stop sprint' : 'Writing sprint'}
             >
               <Timer aria-hidden className="size-4" strokeWidth={1.25} />
               <span className="hidden num sm:inline">
@@ -752,6 +798,7 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
             }}
             className="inline-flex items-center gap-2 p-2 meta transition-colors hover:text-ink"
             title="Details and publishing"
+            aria-label="Details and publishing"
           >
             <PanelRight aria-hidden className="size-4" strokeWidth={1.25} />
             <span className="hidden sm:inline">
@@ -765,7 +812,7 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
         </div>
       </motion.header>
 
-      <div className="mx-auto max-w-[44rem] px-(--gutter) pt-32 md:pt-40">
+      <div id="main" className="mx-auto max-w-[44rem] px-(--gutter) pt-24 md:pt-40">
         {restore && (
           <div
             className="border-accent-line mb-10 flex flex-wrap items-center justify-between gap-4 border-hair px-5 py-4"
@@ -805,14 +852,14 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
         <AnimatePresence>
           {prefs.editorQuotes && isEmpty && quote.data && (
             <motion.figure
-              className="mb-12 flex items-start justify-between gap-6"
+              className="mb-8 flex items-start justify-between gap-2 md:mb-12 md:gap-6"
               initial={{ opacity: 0 }}
               animate={{ opacity: 0.55 }}
               exit={{ opacity: 0, y: -6, filter: 'blur(4px)' }}
               transition={{ duration: 1, ease: EASE }}
             >
               <div>
-                <blockquote className="font-serif text-h4 leading-snug font-[300] text-ink italic">
+                <blockquote className="font-serif text-base leading-snug font-[300] text-ink italic sm:text-h4">
                   “{quote.data.text}”
                 </blockquote>
                 <figcaption className="mt-2 meta">{quote.data.author}</figcaption>
@@ -822,7 +869,7 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
                   type="button"
                   aria-label="Another quote"
                   onClick={() => void quote.refetch()}
-                  className="p-1.5 text-muted hover:text-ink"
+                  className="p-2 text-muted hover:text-ink"
                 >
                   <Shuffle aria-hidden className="size-3.5" strokeWidth={1.25} />
                 </button>
@@ -838,7 +885,7 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
                     );
                   }}
                   className={cn(
-                    'p-1.5',
+                    'p-2',
                     quote.data.favorite ? 'text-accent' : 'text-muted hover:text-ink',
                   )}
                 >
@@ -858,25 +905,25 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
           ref={titleRef}
           value={input.title ?? ''}
           rows={1}
+          enterKeyHint="next"
+          autoCapitalize="sentences"
           aria-label="Title"
-          placeholder={input.type === 'journal' ? 'A title, if you like' : 'Title'}
+          placeholder={input.type === 'journal' ? 'Optional title' : 'Title'}
           onChange={(e) => {
-            e.target.style.height = 'auto';
-            e.target.style.height = `${e.target.scrollHeight}px`;
             update({ title: e.target.value });
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault();
               editor.commands.focus('start');
             }
           }}
           className={cn(
-            'w-full resize-none overflow-hidden bg-transparent font-serif text-h1 leading-[1.05] font-[320] tracking-tight text-ink placeholder:text-muted placeholder:opacity-40 focus:outline-none',
+            'block w-full resize-none overflow-hidden bg-transparent py-1 font-serif text-h2 leading-[1.12] font-[320] tracking-tight text-ink placeholder:text-muted placeholder:opacity-75 focus:outline-none sm:text-h1',
             focusMode && 'opacity-30 transition-opacity duration-700 focus:opacity-100',
           )}
         />
-        <div className="mt-6 mb-10 h-hair w-12 bg-accent" />
+        <div className="mt-4 mb-7 h-hair w-12 bg-accent sm:mt-6 sm:mb-10" />
 
         <div className={cn('editor-surface', focusMode && 'is-focus')}>
           <EditorContent editor={editor} />
@@ -895,13 +942,9 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
         />
       </div>
 
+      {touch && !focusMode && !showDetails && !slash && <TouchTools editor={editor} />}
       {slash && (
-        <SlashMenu
-          items={filtered}
-          active={slash.active}
-          position={{ left: slash.left, top: slash.top }}
-          onPick={pickSlash}
-        />
+        <SlashMenu items={filtered} active={slash.active} editor={editor} onPick={pickSlash} />
       )}
 
       <AnimatePresence>
@@ -936,7 +979,7 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
       <footer
         className={cn(
           'fixed inset-x-0 bottom-0 z-30 bg-bg/85 backdrop-blur-sm transition-opacity duration-700',
-          focusMode && 'opacity-0 hover:opacity-100',
+          focusMode && !touch && 'opacity-0 focus-within:opacity-100 hover:opacity-100',
         )}
       >
         {goal > 0 && (
@@ -959,7 +1002,7 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
               {pad2(Math.floor(sessionSeconds / 60))}:{pad2(sessionSeconds % 60)}
             </span>
           </div>
-          {goal > 0 && (
+          {goal > 0 && !focusMode && (
             <span className="num text-[0.6875rem] text-muted">
               today {formatNumber(todayWords)} / {formatNumber(goal)}
             </span>
@@ -967,7 +1010,7 @@ export function WritingRoom({ entry }: { entry: EntryDetail }) {
           {focusMode && (
             <button
               type="button"
-              className="meta hover:text-ink"
+              className="min-h-11 meta hover:text-ink"
               onClick={() => {
                 setFocusMode(false);
               }}

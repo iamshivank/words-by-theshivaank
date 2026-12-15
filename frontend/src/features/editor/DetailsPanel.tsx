@@ -132,24 +132,24 @@ export function DetailsPanel({
     <motion.aside
       role="dialog"
       aria-label="Entry details"
-      className="fixed inset-y-0 right-0 z-[70] flex w-full max-w-md flex-col overflow-y-auto border-l-hair border-hairline-strong bg-bg"
+      className="fixed inset-y-0 right-0 z-[70] flex w-full max-w-md flex-col overflow-y-auto overscroll-contain border-l-hair border-hairline-strong bg-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
       initial={{ x: '100%' }}
       animate={{ x: 0 }}
       exit={{ x: '100%' }}
       transition={{ duration: 0.7, ease: EASE }}
     >
-      <div className="flex items-center justify-between px-8 pt-8">
+      <div className="flex items-center justify-between px-5 pt-8 sm:px-8">
         <p className="meta text-ink">Details</p>
         <button
           type="button"
           aria-label="Close details"
           onClick={onClose}
-          className="p-1 text-muted hover:text-ink"
+          className="p-3 text-muted hover:text-ink"
         >
           <X aria-hidden className="size-4" strokeWidth={1.25} />
         </button>
       </div>
-      <div className="flex flex-col gap-9 px-8 py-8">
+      <div className="flex flex-col gap-9 px-5 py-8 sm:px-8">
         <Segmented<EntryType>
           label="Type"
           value={input.type}

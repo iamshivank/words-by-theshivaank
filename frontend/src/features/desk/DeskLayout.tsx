@@ -153,7 +153,7 @@ export function DeskLayout() {
             onClick={() => {
               setOpen(true);
             }}
-            className="p-1 text-ink"
+            className="p-3 text-ink"
           >
             <Menu aria-hidden className="size-5" strokeWidth={1.25} />
           </button>
@@ -161,7 +161,7 @@ export function DeskLayout() {
         <AnimatePresence>
           {open && (
             <motion.div
-              className="fixed inset-0 z-50 flex flex-col justify-between bg-bg px-(--gutter) py-6 lg:hidden"
+              className="fixed inset-0 z-50 flex flex-col justify-between gap-10 overflow-y-auto overscroll-contain bg-bg px-(--gutter) py-6 lg:hidden"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -170,7 +170,7 @@ export function DeskLayout() {
               aria-modal="true"
               aria-label="Desk menu"
             >
-              <div className="flex flex-col gap-10">
+              <div className="flex shrink-0 flex-col gap-10">
                 <div className="flex items-center justify-between">
                   <Wordmark size="sm" layout="inline" />
                   <button
@@ -179,7 +179,7 @@ export function DeskLayout() {
                     onClick={() => {
                       setOpen(false);
                     }}
-                    className="p-1"
+                    className="p-3"
                   >
                     <X aria-hidden className="size-5" strokeWidth={1.25} />
                   </button>

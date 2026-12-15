@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from './client';
 import type {
@@ -149,12 +150,12 @@ export function saveEntry(id: string, input: EntryInput) {
 /** Invalidate everything an entry change can affect: lists, stats, public pages. */
 export function useInvalidateWriting() {
   const queryClient = useQueryClient();
-  return () => {
+  return useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: entriesKey, refetchType: 'none' });
     void queryClient.invalidateQueries({ queryKey: ['stats'] });
     void queryClient.invalidateQueries({ queryKey: ['public'] });
     void queryClient.invalidateQueries({ queryKey: ['admin'] });
-  };
+  }, [queryClient]);
 }
 
 export function useCreateEntry() {

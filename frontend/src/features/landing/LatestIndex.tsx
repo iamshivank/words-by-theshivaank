@@ -26,8 +26,9 @@ export function EssayIndex({
     <div
       className="relative"
       onPointerMove={(e) => {
-        x.set(e.clientX + 24);
-        y.set(e.clientY - 60);
+        if (e.pointerType !== 'mouse') return;
+        x.set(e.clientX + 328 > window.innerWidth ? e.clientX - 312 : e.clientX + 24);
+        y.set(Math.max(12, Math.min(e.clientY - 60, window.innerHeight - 380)));
       }}
       onPointerLeave={() => {
         setHovered(null);
@@ -44,8 +45,8 @@ export function EssayIndex({
           >
             <Link
               to={`/writing/${entry.slug}`}
-              onPointerEnter={() => {
-                setHovered(entry);
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setHovered(entry);
               }}
               onFocus={() => {
                 setHovered(null);
@@ -55,7 +56,7 @@ export function EssayIndex({
               <span className="num meta text-accent">{numbered ? pad2(startAt + i + 1) : ''}</span>
               <span className="min-w-0">
                 <span className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-                  <span className="font-serif text-h3 leading-[1.1] font-[320] tracking-tight text-ink transition-[translate,color] duration-700 ease-editorial group-hover:translate-x-2">
+                  <span className="font-serif text-h3 leading-[1.1] font-[320] tracking-tight wrap-anywhere text-ink transition-[translate,color] duration-700 ease-editorial group-hover:translate-x-2">
                     {entry.title}
                   </span>
                   {entry.highlightLabel && (
